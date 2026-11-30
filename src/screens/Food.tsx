@@ -11,7 +11,8 @@ import { C, ChartBox, LegendItem, axisProps, tooltipProps } from '../ui/charts';
 import { useToday } from '../ui/hooks';
 import { ask } from '../ui/confirm';
 import { toast } from '../ui/toast';
-import { dayTarget, macroTargets, MEALS, MEAL_NAMES, sumNutrients } from '../food/engine';
+import { macroTargets, MEALS, MEAL_NAMES, sumNutrients } from '../food/engine';
+import { targetsForDays, useDayEnergy, type DayEnergy } from '../food/training';
 import { copyLogs, deleteLogs, restoreLogs, setBurned, updateLog } from '../food/store';
 import { AddSheet } from '../food/ui/AddSheet';
 import { amountStr, kcalStr, MacroBar, MealPicker, Ring } from '../food/ui/parts';
@@ -34,7 +35,8 @@ export function FoodScreen() {
 
   const logs = useLiveQuery(() => db.foodLog.where('date').equals(date).sortBy('createdAt'), [date]);
   const day = useLiveQuery(() => db.foodDays.get(date), [date]);
-  const target = dayTarget(s, day?.burnedKcal);
+  const energy = useDayEnergy(date, s, day?.burnedKcal);
+  const target = energy?.target ?? s.maintenanceKcal + s.surplusKcal;
   const macros = macroTargets(target, s.macroPct);
   const tot = sumNutrients((logs ?? []).map((l) => l.n));
   const left = target - tot.kcal;
@@ -81,6 +83,7 @@ export function FoodScreen() {
             <MacroBar label="Kolhydrater" value={tot.c} target={macros.c} color="var(--color-run)" />
             <MacroBar label="Fett" value={tot.f} target={macros.f} color="var(--color-swim)" />
           </div>
+          {energy && <TrainingLine e={energy} />}
           <BurnedField date={date} burned={day?.burnedKcal} maintenance={s.maintenanceKcal} surplus={s.surplusKcal} />
         </div>
 
@@ -148,6 +151,32 @@ function SideStat({ label, value, right }: { label: string; value: string; right
 }
 
 /** Valfritt: dagens totala förbrukning från Garmin. Målet blir då förbrukning + överskott för den dagen. */
+/** Visar hur dagens träning påverkar målet. */
+function TrainingLine({ e }: { e: DayEnergy }) {
+  const [open, setOpen] = useState(false);
+  if (e.source !== 'traning') return null;
+  const sign = e.adjust >= 0 ? '+' : '−';
+  return (
+    <div className="mt-4 border-t border-line pt-3 text-xs">
+      <button onClick={() => setOpen((x) => !x)} className="flex w-full items-center gap-2 text-left">
+        <span className="min-w-0 flex-1 font-semibold">
+          {e.items.length ? e.items.map((i) => `${i.label}${i.planned ? ' (planerat)' : ''}`).join(' · ') : 'Vilodag'}
+        </span>
+        <span className={`shrink-0 font-bold ${e.adjust >= 0 ? 'text-accent' : 'text-mute'}`}>
+          {sign}
+          {kcalStr(Math.abs(e.adjust))} kcal
+        </span>
+      </button>
+      {open && (
+        <div className="mt-1 text-mute">
+          Träning idag ≈ {kcalStr(e.todayKcal)} kcal, ditt snitt de senaste 28 dagarna ≈ {kcalStr(e.avgKcal)} kcal/dag. Underhållet innehåller redan snittet, så målet
+          justeras med skillnaden. Över en vecka blir det i snitt underhåll + överskott.
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BurnedField({ date, burned, maintenance, surplus }: { date: string; burned?: number; maintenance: number; surplus: number }) {
   const [val, setVal] = useState(burned ? String(burned) : '');
   useEffect(() => setVal(burned ? String(burned) : ''), [burned, date]);
@@ -160,7 +189,7 @@ function BurnedField({ date, burned, maintenance, surplus }: { date: string; bur
     <div className="mt-4 flex items-center gap-3 border-t border-line pt-3">
       <div className="min-w-0 flex-1 text-xs text-mute">
         <div className="font-semibold text-ink">Förbrukning från Garmin (valfritt)</div>
-        {burned ? `Mål idag: ${kcalStr(burned)} + ${surplus}` : `Tomt = standard ${kcalStr(maintenance)} + ${surplus}`}
+        {burned ? `Mål: ${kcalStr(burned)} + ${surplus} (ersätter träningsjusteringen)` : `Tomt = ${kcalStr(maintenance)} + ${surplus}, justerat efter träning`}
       </div>
       <div className="relative w-28 shrink-0">
         <input
@@ -284,15 +313,15 @@ function Last7({ date, s }: { date: string; s: ReturnType<typeof useAppSettings>
   const from = addDays(date, -6);
   const data = useLiveQuery(async () => {
     const logs = await db.foodLog.where('date').between(from, date, true, true).toArray();
-    const days = await db.foodDays.where('date').between(from, date, true, true).toArray();
-    return { logs, days };
-  }, [from, date]);
+    const targets = await targetsForDays(Array.from({ length: 7 }, (_, i) => addDays(from, i)), s);
+    return { logs, targets };
+  }, [from, date, s]);
   const rows = useMemo(() => {
     if (!data) return [];
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(from, i);
       const eaten = Math.round(sumNutrients(data.logs.filter((l) => l.date === d).map((l) => l.n)).kcal);
-      return { d: `${DAY_SHORT[weekday(d)]} ${formatShort(d).split(' ')[0]}`, ätit: eaten, mål: dayTarget(s, data.days.find((x) => x.date === d)?.burnedKcal) };
+      return { d: `${DAY_SHORT[weekday(d)]} ${formatShort(d).split(' ')[0]}`, ätit: eaten, mål: data.targets.get(d) ?? s.maintenanceKcal + s.surplusKcal };
     });
   }, [data, from, s]);
   const logged = rows.filter((r) => r.ätit > 0);

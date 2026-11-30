@@ -384,9 +384,16 @@ function FoodSettingsCard() {
         <NumInput label="Överskott (kcal/dag)" value={s.surplusKcal} onSave={(v) => void saveSettings({ surplusKcal: Math.round(v) })} />
       </div>
       <div className="mt-2 text-sm">
-        Dagligt mål: <b>{target.toLocaleString('sv-SE')} kcal</b>
-        <span className="text-mute"> (fyller du i dagens Garmin-förbrukning i Mat gäller den i stället för underhållet)</span>
+        Grundmål: <b>{target.toLocaleString('sv-SE')} kcal</b>
+        <span className="text-mute"> (fyller du i dagens Garmin-förbrukning i Mat gäller den i stället)</span>
       </div>
+      <label className="mt-3 flex min-h-12 items-center justify-between gap-3">
+        <span>
+          <span className="block">Justera efter träning</span>
+          <span className="block text-xs text-mute">Mer på långpassdagar, lite mindre på vilodagar – i snitt samma över veckan.</span>
+        </span>
+        <input type="checkbox" className="h-6 w-6 shrink-0 accent-[var(--color-accent)]" checked={s.adjustForTraining} onChange={(e) => void saveSettings({ adjustForTraining: e.target.checked })} />
+      </label>
       <div className="mt-4 text-sm text-mute">Makrofördelning (% av kalorimålet)</div>
       <div className="mt-1 grid grid-cols-3 gap-3">
         <NumInput label="Protein %" value={s.macroPct.p} onSave={(v) => setPct('p', v)} hint={`${Math.round((target * s.macroPct.p) / 400)} g`} />

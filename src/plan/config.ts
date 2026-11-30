@@ -391,12 +391,34 @@ export const BODY = {
   kcalRaise: 200,
 };
 
+/** Veckoavstämningen: gränser för råden. */
+export const REVIEW = {
+  /** Minst så många dagar med loggad mat för en säker avstämning. */
+  minLoggedDays: 5,
+  /** Snittet under målet med minst så här mycket → varna. */
+  kcalUnderWarn: 200,
+  /** Så långt under målkurvan (kg) innan överskottet bör höjas. */
+  curveMarginKg: 0.3,
+  /** Så långt över målkurvan (kg) innan det nämns. */
+  overCurveKg: 0.7,
+  /** Proteinmål nått minst så många dagar räknas som bra. */
+  proteinDaysGood: 5,
+  /** Under denna andel av veckans km → nämns. */
+  kmShareWarn: 0.85,
+};
+
 /** Kaloriräknaren (förval – ändras under Mer). */
 export const FOOD = {
   /** Snitt total förbrukning senaste 28 dagarna enligt Garmin. */
   maintenanceKcal: 3100,
   surplusKcal: 400,
   macroPct: { p: 25, c: 50, f: 25 },
+  /**
+   * Träningsjustering av kalorimålet. Underhållet (Garmins 28-dagarssnitt) innehåller redan
+   * din vanliga träning, så målet blir: underhåll − snittträning/dag + dagens träning + överskott.
+   * Uppskattningar: löpning ≈ 1 kcal per kg kroppsvikt och km, gympass ≈ 250 kcal, simning ≈ 9 kcal/min.
+   */
+  exercise: { runKcalPerKgKm: 1.0, gymKcalPerSession: 250, swimKcalPerMin: 9, avgWindowDays: 28 },
   /**
    * Ungefärliga vikter för sådant man äter styckvis (ätbar del, gram) – används för
    * Livsmedelsverkets livsmedel så att du kan logga "2 st ägg" i stället för att väga.

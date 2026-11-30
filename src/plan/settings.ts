@@ -48,6 +48,8 @@ export interface AppSettings {
   surplusKcal: number;
   /** Makrofördelning i procent av kalorimålet. */
   macroPct: { p: number; c: number; f: number };
+  /** Justera dagens kalorimål efter träning (mer på långpassdagar, något mindre på vilodagar). */
+  adjustForTraining: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -81,4 +83,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   maintenanceKcal: FOOD.maintenanceKcal,
   surplusKcal: FOOD.surplusKcal,
   macroPct: { ...FOOD.macroPct },
+  adjustForTraining: true,
 };

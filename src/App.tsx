@@ -11,12 +11,13 @@ import { syncIntervals } from './sync/sync';
 import { ConfirmHost } from './ui/confirm';
 import { ToastHost } from './ui/toast';
 import { FoodScreen } from './screens/Food';
+import { ReviewScreen } from './screens/Review';
 import { RecipeEditor, RecipesScreen } from './food/ui/Recipes';
 import { useTheme } from './ui/theme';
 import { Icons } from './ui/icons';
 
 export type Tab = 'idag' | 'mat' | 'plan' | 'stat' | 'kropp' | 'mer';
-export type Screen = { name: 'gym'; id: string } | { name: 'week'; index: number } | { name: 'recipes' } | { name: 'recipe'; id?: string };
+export type Screen = { name: 'gym'; id: string } | { name: 'week'; index: number } | { name: 'recipes' } | { name: 'recipe'; id?: string } | { name: 'review'; index: number };
 
 interface Nav {
   push: (s: Screen) => void;
@@ -84,6 +85,8 @@ export default function App() {
             <GymSessionScreen id={top.id} />
           ) : top.name === 'week' ? (
             <WeekScreen index={top.index} />
+          ) : top.name === 'review' ? (
+            <ReviewScreen key={top.index} index={top.index} />
           ) : top.name === 'recipes' ? (
             <RecipesScreen />
           ) : (

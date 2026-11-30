@@ -3,9 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useAppSettings, useNav } from '../App';
 import { db } from '../db/db';
 import { allHistory, saveSettings, startGymSession, useActiveGymSession } from '../db/store';
-import { weekIndexForDate, PLAN_LENGTH, TOTAL_WEEKS, type PlannedSession } from '../engine/planGenerator';
+import { weekIndexForDate, PLAN_LENGTH, TOTAL_WEEKS, displayWeek, type PlannedSession } from '../engine/planGenerator';
 import { BACKUP_REMINDER_DAYS, BODY, GENERATOR, GYM_TEMPLATES, PLAN_START } from '../plan/config';
-import { addDays, diffDays, formatLong, formatShort, DAY_NAMES, testDate } from '../lib/dates';
+import { addDays, diffDays, formatLong, formatShort, DAY_NAMES, testDate, weekday } from '../lib/dates';
 import { num } from '../lib/format';
 import { Badge, Button, Card, Header, ProgressBar, Sheet } from '../ui/ui';
 import { SessionCard } from '../ui/session';
@@ -61,6 +61,7 @@ export function TodayScreen() {
           </Card>
         )}
 
+        <ReviewCard day={day} idx={idx} />
         <SyncStatus />
         <BackupReminder />
         <RestartPrompt idx={idx} day={day} />
@@ -377,5 +378,23 @@ function TodaySwims({ day }: { day: string }) {
       ))}
       {edit && <SwimLogSheet open onClose={() => setEdit(null)} existing={edit} />}
     </div>
+  );
+}
+
+/** Söndag: avstämning av veckan som går. Måndag: av förra veckan. */
+function ReviewCard({ day, idx }: { day: string; idx: number }) {
+  const nav = useNav();
+  const wd = weekday(day);
+  if (wd !== 6 && wd !== 0) return null;
+  const index = wd === 6 ? idx : idx - 1;
+  return (
+    <button onClick={() => nav.push({ name: 'review', index })} className="ring-grad flex w-full items-center gap-3 rounded-3xl p-4 text-left">
+      <div className="min-w-0 flex-1">
+        <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-mute">{wd === 6 ? 'Veckan som gått' : 'Förra veckan'}</div>
+        <div className="text-lg font-bold">Veckoavstämning vecka {displayWeek(index)}</div>
+        <div className="text-sm text-mute">Löpning, gym, mat, vikt och råd inför nästa vecka</div>
+      </div>
+      <span className="text-2xl text-mute">›</span>
+    </button>
   );
 }

@@ -4,7 +4,7 @@ import { useAppSettings, useNav } from '../App';
 import { db } from '../db/db';
 import { saveSettings } from '../db/store';
 import { PLAN_LENGTH, scheduleWarnings, weekIndexForDate, marathonLayout, type PlannedSession } from '../engine/planGenerator';
-import { DAY_NAMES, DAY_SHORT, formatShort, weekday } from '../lib/dates';
+import { DAY_NAMES, DAY_SHORT, formatShort, today, weekday } from '../lib/dates';
 import { formatDuration, formatPace, num } from '../lib/format';
 import { RunLogSheet } from '../ui/run';
 import type { RunRec, SwimRec } from '../db/db';
@@ -140,7 +140,18 @@ export function WeekScreen({ index }: { index: number }) {
 
   return (
     <div className="pb-10">
-      <Header title={w.label} onBack={() => nav.pop()} sub={`${w.phaseName}${w.deload ? ' · deload' : ''} · från ${formatShort(w.start)}`} />
+      <Header
+        title={w.label}
+        onBack={() => nav.pop()}
+        sub={`${w.phaseName}${w.deload ? ' · deload' : ''} · från ${formatShort(w.start)}`}
+        right={
+          w.start <= today() ? (
+            <button onClick={() => nav.push({ name: 'review', index })} className="min-h-10 rounded-xl bg-panel2 px-3 text-sm font-semibold">
+              Avstämning
+            </button>
+          ) : undefined
+        }
+      />
       <div className="p-4 space-y-3">
         <Card>
           <div className="grid grid-cols-3 gap-3">
