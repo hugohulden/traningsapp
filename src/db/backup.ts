@@ -73,7 +73,7 @@ export async function mergeHistory(db: AppDB, file: unknown): Promise<{ runs: nu
       fl++;
     }
     for (const x of foods) if (!(await db.foods.get(x.id))) await db.foods.put(x as never);
-    // Rätter och matlådesatser (läggs bara till om de inte redan finns).
+    // Rätter (läggs bara till om de inte redan finns).
     for (const x of recipes) {
       if (await db.recipes.get(x.id)) continue;
       await db.recipes.put(x as never);
