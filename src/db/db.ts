@@ -147,6 +147,8 @@ export interface RecipeRec {
   ingredients: RecipeIngredient[];
   /** Antal portioner rätten räcker till. */
   portions: number;
+  /** Inklistrad rätt utan ingredienser: näringsvärden per portion. */
+  fixed?: Nutrients;
   /** Färdig vikt i gram (valfritt) – gör att du kan logga i gram. */
   totalWeightG?: number;
   favorite?: boolean;

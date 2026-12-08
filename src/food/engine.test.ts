@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  parsePastedRecipe,
   dayTarget,
   forGrams,
   macroTargets,
@@ -66,4 +67,29 @@ describe('Open Food Facts', () => {
   });
   it('kJ räknas om till kcal', () => expect(offToFood({ product_name: 'X', nutriments: { 'energy-kj_100g': 550 } }, '1')!.per100.kcal).toBe(131));
   it('saknar energi → null', () => expect(offToFood({ product_name: 'X', nutriments: {} }, '1')).toBeNull());
+});
+
+describe('inklistrad rätt', () => {
+  it('ditt exempel', () => {
+    const r = parsePastedRecipe(`Chili con carne med bönor och ris
+1 portion = 1/5 av satsen
+Energi: 991 kcal
+Protein: 43 g
+Kolhydrater: 94 g
+Fett: 46 g`);
+    expect(r).toEqual({ name: 'Chili con carne med bönor och ris', portions: 5, perPortion: { kcal: 991, p: 43, c: 94, f: 46 } });
+  });
+  it('andra skrivsätt', () => {
+    expect(parsePastedRecipe('Lasagne (6 portioner)\nkcal 1 050\nprotein 55,5 g\nkolhydrater 80\nfett 52')).toEqual({ name: 'Lasagne (6 portioner)', portions: 6, perPortion: { kcal: 1050, p: 55.5, c: 80, f: 52 } });
+  });
+  it('totalt för hela satsen delas med portionerna', () => {
+    expect(parsePastedRecipe('Gryta\n4 portioner\nTotalt: 4000 kcal\nProtein 200 g')!.perPortion).toEqual({ kcal: 1000, p: 50, c: undefined, f: undefined });
+  });
+  it('utan kalorier går det inte', () => expect(parsePastedRecipe('Bara en rad text')).toBeNull());
+  it('rätten räknas per portion utan ingredienser', () => {
+    const r = { ingredients: [], portions: 5, fixed: { kcal: 991, p: 43, c: 94, f: 46 } };
+    expect(recipePerPortion(r)).toEqual({ kcal: 991, p: 43, c: 94, f: 46 });
+    expect(recipeFor(r, { unit: 'portion', value: 1.5 }).kcal).toBe(1487);
+    expect(recipeServingG(r)).toBe(0);
+  });
 });

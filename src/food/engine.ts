@@ -47,13 +47,21 @@ export function amountToGrams(a: Amount, servingG?: number): number | null {
 // Rätter
 // ---------------------------------------------------------------------------
 
-export function recipeTotal(r: Pick<RecipeRec, 'ingredients'>): Required<Nutrients> & { grams: number } {
+type R = Pick<RecipeRec, 'ingredients' | 'portions' | 'totalWeightG' | 'fixed'>;
+
+export function recipeTotal(r: Pick<RecipeRec, 'ingredients'> & Partial<R>): Required<Nutrients> & { grams: number } {
+  if (r.fixed) {
+    const n = Math.max(1, r.portions || 1);
+    const f = r.fixed;
+    return { kcal: f.kcal * n, p: (f.p ?? 0) * n, c: (f.c ?? 0) * n, f: (f.f ?? 0) * n, grams: r.totalWeightG ?? 0 };
+  }
   const t = sumNutrients(r.ingredients.map((i) => forGrams(i.per100, i.grams)));
   return { ...t, grams: r.ingredients.reduce((a, i) => a + i.grams, 0) };
 }
 
 /** Per portion. */
-export function recipePerPortion(r: Pick<RecipeRec, 'ingredients' | 'portions'>): Nutrients {
+export function recipePerPortion(r: Pick<RecipeRec, 'ingredients' | 'portions'> & Partial<R>): Nutrients {
+  if (r.fixed) return { ...r.fixed };
   const t = recipeTotal(r);
   const n = Math.max(1, r.portions || 1);
   const d = (v: number) => Math.round((v / n) * 10) / 10;
@@ -61,15 +69,17 @@ export function recipePerPortion(r: Pick<RecipeRec, 'ingredients' | 'portions'>)
 }
 
 /** Portionsvikt i gram: färdig vikt / portioner om den är angiven, annars summan av ingredienserna / portioner. */
-export function recipeServingG(r: Pick<RecipeRec, 'ingredients' | 'portions' | 'totalWeightG'>): number {
+/** 0 = okänd vikt (inklistrad rätt utan färdig vikt). */
+export function recipeServingG(r: Pick<RecipeRec, 'ingredients' | 'portions' | 'totalWeightG'> & Partial<R>): number {
   const total = r.totalWeightG && r.totalWeightG > 0 ? r.totalWeightG : recipeTotal(r).grams;
   return Math.round(total / Math.max(1, r.portions || 1));
 }
 
 /** Näringsvärden för en mängd av en rätt. */
-export function recipeFor(r: Pick<RecipeRec, 'ingredients' | 'portions' | 'totalWeightG'>, a: Amount): Nutrients {
+export function recipeFor(r: Pick<RecipeRec, 'ingredients' | 'portions' | 'totalWeightG'> & Partial<R>, a: Amount): Nutrients {
   const per = recipePerPortion(r);
-  const portions = a.unit === 'portion' ? a.value : a.value / recipeServingG(r);
+  const sg = recipeServingG(r);
+  const portions = a.unit === 'portion' ? a.value : sg ? a.value / sg : 0;
   const m = (v?: number) => (v == null ? undefined : Math.round(v * portions * 10) / 10);
   return { kcal: Math.round(per.kcal * portions), p: m(per.p), c: m(per.c), f: m(per.f) };
 }
@@ -211,4 +221,51 @@ export function withUnit<T extends { source: string; name: string; servingG?: nu
   if (f.source !== 'lv' || f.servingG) return f;
   const u = unitFor(f.name);
   return u ? { ...f, servingG: u.g, unitLabel: u.unit } : f;
+}
+
+// ---------------------------------------------------------------------------
+// Inklistrad rätt (t.ex. från en chatt eller ett recept)
+// ---------------------------------------------------------------------------
+
+export interface PastedRecipe {
+  name: string;
+  portions: number;
+  perPortion: Nutrients;
+}
+
+/**
+ * Tolkar text som
+ *   "Chili con carne\n1 portion = 1/5 av satsen\nEnergi: 991 kcal\nProtein: 43 g\nKolhydrater: 94 g\nFett: 46 g".
+ * Värdena antas gälla per portion, om texten inte säger "totalt"/"hela satsen" (då delas de med portionerna).
+ */
+export function parsePastedRecipe(text: string): PastedRecipe | null {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const numIn = (s: string) => {
+    const m = s.replace(/\s(?=\d{3}\b)/g, '').match(/(\d+(?:[.,]\d+)?)/);
+    return m ? parseFloat(m[1].replace(',', '.')) : null;
+  };
+  const low = text.toLowerCase();
+  let portions: number | null = null;
+  const frac = low.match(/1\s*\/\s*(\d+)\s*(?:av|of)?/);
+  const port = low.match(/(\d+)\s*(?:portioner|port\.?|matlådor|lådor|servings?)\b/) ?? low.match(/portioner\s*[:=]\s*(\d+)/);
+  if (frac) portions = parseInt(frac[1], 10);
+  else if (port) portions = parseInt(port[1], 10);
+
+  const find = (re: RegExp) => {
+    for (const l of lines) if (re.test(l.toLowerCase())) return numIn(l.replace(/^[^:]*?(?=\d)/, ''));
+    return null;
+  };
+  const kcal = find(/\b(energi|kcal|kalorier|kalori|energy|calories)\b/);
+  if (kcal == null) return null;
+  const p = find(/\bprotein/);
+  const c = find(/\b(kolhydrat|kolh|carb)/);
+  const f = find(/\b(fett|fat)\b/);
+  const isKeyLine = (l: string) => /(energi|kcal|kalori|protein|kolhydrat|kolh|fett|\bfat\b|carb)/i.test(l) || /^\d/.test(l);
+  const name = (lines.find((l) => !isKeyLine(l)) ?? 'Inklistrad rätt').replace(/[:–-]\s*$/, '').trim();
+  const n = Math.max(1, portions ?? 1);
+  const total = /\b(totalt|hela satsen|hela receptet|total)\b/.test(low) && !/\bper portion|1 portion\b/.test(low);
+  const k = total ? 1 / n : 1;
+  const r1 = (v: number | null) => (v == null ? undefined : Math.round(v * k * 10) / 10);
+  return { name, portions: n, perPortion: { kcal: Math.round(kcal * k), p: r1(p), c: r1(c), f: r1(f) } };
 }

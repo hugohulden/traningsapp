@@ -4,10 +4,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useNav } from '../../App';
 import { db, type RecipeIngredient, type RecipeRec } from '../../db/db';
 import { num, parseNum } from '../../lib/format';
-import { Button, Card, Field, Header, inputCls } from '../../ui/ui';
+import { Button, Card, Field, Header, Sheet, inputCls } from '../../ui/ui';
+import { toast } from '../../ui/toast';
 import { ask } from '../../ui/confirm';
 import { useToday } from '../../ui/hooks';
-import { mealForTime, recipePerPortion, recipeServingG, recipeTotal, forGrams } from '../engine';
+import { mealForTime, parsePastedRecipe, recipePerPortion, recipeServingG, recipeTotal, forGrams } from '../engine';
 import { deleteRecipe, saveRecipe } from '../store';
 import { AddSheet } from './AddSheet';
 import { kcalStr, macroStr } from './parts';
@@ -17,14 +18,18 @@ export function RecipesScreen() {
   const today = useToday();
   const recipes = useLiveQuery(() => db.recipes.toArray(), []);
   const [logging, setLogging] = useState<RecipeRec | null>(null);
+  const [pasting, setPasting] = useState(false);
   const sorted = [...(recipes ?? [])].sort((a, b) => (b.lastUsedAt ?? b.updatedAt) - (a.lastUsedAt ?? a.updatedAt));
   return (
     <div className="pb-10">
       <Header title="Rätter" sub="Egna recept" onBack={() => nav.pop()} />
       <div className="space-y-3 p-4">
-        <Button className="w-full" onClick={() => nav.push({ name: 'recipe' })}>
-          + Ny rätt
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button onClick={() => nav.push({ name: 'recipe' })}>+ Ny rätt</Button>
+          <Button kind="soft" onClick={() => setPasting(true)}>
+            Klistra in rätt
+          </Button>
+        </div>
         {recipes && !recipes.length && (
           <Card>
             <div className="font-semibold">Inga rätter än</div>
@@ -46,7 +51,7 @@ export function RecipesScreen() {
                   <div className="shrink-0 text-sm font-semibold">{kcalStr(per.kcal)} kcal</div>
                 </div>
                 <div className="text-xs text-mute">
-                  per portion ({recipeServingG(r)} g) · {macroStr(per)} · {r.portions} portioner · {r.ingredients.length} ingredienser
+                  per portion{recipeServingG(r) ? ` (${recipeServingG(r)} g)` : ''} · {macroStr(per)} · {r.portions} portioner · {r.fixed ? "inklistrad" : `${r.ingredients.length} ingredienser`}
                 </div>
               </button>
               <div className="grid grid-cols-2 gap-2 px-4 pb-3">
@@ -59,6 +64,7 @@ export function RecipesScreen() {
           );
         })}
       </div>
+      <PasteSheet open={pasting} onClose={() => setPasting(false)} />
       <AddSheet
         open={!!logging}
         onClose={() => setLogging(null)}
@@ -89,6 +95,7 @@ export function RecipeEditor({ id }: { id?: string }) {
     setLoaded(true);
   }
   if (id && !loaded) return <div className="p-8 text-mute">Laddar…</div>;
+  if (existing?.fixed) return <FixedEditor r={existing} />;
 
   const draft = { ingredients: ings, portions: parseNum(portions) ?? 1, totalWeightG: parseNum(weight) ?? undefined };
   const total = recipeTotal(draft);
@@ -200,6 +207,121 @@ export function RecipeEditor({ id }: { id?: string }) {
           setPicking(false);
         }}
       />
+    </div>
+  );
+}
+
+const PASTE_EXAMPLE = `Chili con carne med bönor och ris
+1 portion = 1/5 av satsen
+Energi: 991 kcal
+Protein: 43 g
+Kolhydrater: 94 g
+Fett: 46 g`;
+
+/** Klistra in namn, portioner och näringsvärden per portion → en färdig rätt. */
+function PasteSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const parsed = text.trim() ? parsePastedRecipe(text) : null;
+  return (
+    <Sheet open={open} onClose={onClose} title="Klistra in rätt">
+      <div className="space-y-3">
+        <div className="text-sm text-mute">Klistra in namn, antal portioner och kcal, protein, kolhydrater och fett per portion – t.ex. från ett recept eller en chatt.</div>
+        <textarea
+          className={`${inputCls} min-h-44 py-2 text-base`}
+          placeholder={PASTE_EXAMPLE}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoCapitalize="sentences"
+        />
+        {text.trim() && !parsed && <div className="rounded-xl bg-warn/10 p-3 text-sm text-warn">Hittade inga kalorier i texten. Skriv t.ex. "Energi: 991 kcal".</div>}
+        {parsed && (
+          <div className="ring-grad rounded-3xl p-4">
+            <div className="text-lg font-bold">{parsed.name}</div>
+            <div className="text-sm text-mute">{parsed.portions} portioner</div>
+            <div className="mt-2 text-3xl font-black tracking-tight">
+              {kcalStr(parsed.perPortion.kcal)} <span className="text-base font-semibold text-mute">kcal/portion</span>
+            </div>
+            <div className="text-sm text-mute">{macroStr(parsed.perPortion) || 'makron saknas'}</div>
+          </div>
+        )}
+        <Button
+          className="w-full"
+          disabled={!parsed}
+          onClick={async () => {
+            if (!parsed) return;
+            await saveRecipe({ name: parsed.name, ingredients: [], portions: parsed.portions, fixed: parsed.perPortion });
+            toast(`${parsed.name} sparad bland rätterna`);
+            setText('');
+            onClose();
+          }}
+        >
+          Spara rätt
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Ändra en inklistrad rätt (värden per portion, inga ingredienser). */
+function FixedEditor({ r }: { r: RecipeRec }) {
+  const nav = useNav();
+  const f = r.fixed!;
+  const [name, setName] = useState(r.name);
+  const [portions, setPortions] = useState(String(r.portions));
+  const [kcal, setKcal] = useState(String(f.kcal));
+  const [p, setP] = useState(f.p != null ? num(f.p) : '');
+  const [c, setC] = useState(f.c != null ? num(f.c) : '');
+  const [fat, setFat] = useState(f.f != null ? num(f.f) : '');
+  const k = parseNum(kcal);
+  const n = parseNum(portions);
+  return (
+    <div className="pb-10">
+      <Header title="Ändra rätt" sub="Inklistrad – värden per portion" onBack={() => nav.pop()} />
+      <div className="space-y-4 p-4">
+        <Field label="Namn">
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Antal portioner">
+            <input className={inputCls} inputMode="decimal" value={portions} onChange={(e) => setPortions(e.target.value)} />
+          </Field>
+          <Field label="kcal per portion">
+            <input className={inputCls} inputMode="decimal" value={kcal} onChange={(e) => setKcal(e.target.value)} />
+          </Field>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="Protein g">
+            <input className={inputCls} inputMode="decimal" value={p} onChange={(e) => setP(e.target.value)} />
+          </Field>
+          <Field label="Kolhydr. g">
+            <input className={inputCls} inputMode="decimal" value={c} onChange={(e) => setC(e.target.value)} />
+          </Field>
+          <Field label="Fett g">
+            <input className={inputCls} inputMode="decimal" value={fat} onChange={(e) => setFat(e.target.value)} />
+          </Field>
+        </div>
+        <Button
+          className="w-full"
+          disabled={!name.trim() || !k || !n}
+          onClick={async () => {
+            await saveRecipe({ ...r, name: name.trim(), portions: n!, fixed: { kcal: Math.round(k!), p: parseNum(p) ?? undefined, c: parseNum(c) ?? undefined, f: parseNum(fat) ?? undefined } });
+            nav.pop();
+          }}
+        >
+          Spara
+        </Button>
+        <Button
+          kind="danger"
+          className="w-full"
+          onClick={async () => {
+            if (!(await ask(`Ta bort ${r.name}? Det du redan loggat ligger kvar.`, { ok: 'Ta bort', danger: true }))) return;
+            await deleteRecipe(r.id);
+            nav.pop();
+          }}
+        >
+          Ta bort rätt
+        </Button>
+      </div>
     </div>
   );
 }

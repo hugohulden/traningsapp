@@ -439,7 +439,7 @@ function AmountView({
       <div className="flex items-start justify-between gap-2">
         <div className="text-sm text-mute">
           {pick.kind === 'recipe'
-            ? `${pick.recipe.portions} portioner · ${servingG} g/portion`
+            ? `${pick.recipe.portions} portioner${servingG ? ` · ${servingG} g/portion` : ""}`
             : [pick.food.brand, servingG ? `1 ${unitWord} ≈ ${servingG} g` : '', `${kcalStr(pick.food.per100.kcal)} kcal/100 g`].filter(Boolean).join(' · ')}
         </div>
         <button
@@ -461,7 +461,7 @@ function AmountView({
         />
         {canPortion && (
           <div className="flex w-32 flex-col gap-1 rounded-2xl bg-panel2 p-1">
-            {(['portion', 'g'] as const).map((u) => (
+            {(servingG ? (['portion', 'g'] as const) : (['portion'] as const)).map((u) => (
               <button key={u} onClick={() => switchUnit(u)} className={`flex-1 rounded-xl text-sm font-semibold ${unit === u ? 'bg-ink text-bg' : 'text-mute'}`}>
                 {u === 'g' ? 'gram' : unitText(2, unitWord).replace(/^2 /, '')}
               </button>

@@ -18,7 +18,7 @@ export function pickUnit(p: Pick): string {
 }
 
 export function pickServingG(p: Pick): number | undefined {
-  return p.kind === 'food' ? p.food.servingG : recipeServingG(p.recipe);
+  return p.kind === 'food' ? p.food.servingG : recipeServingG(p.recipe) || undefined;
 }
 
 /** Näringsvärden för en mängd. */
