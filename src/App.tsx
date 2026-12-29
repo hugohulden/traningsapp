@@ -15,9 +15,11 @@ import { ReviewScreen } from './screens/Review';
 import { RecipeEditor, RecipesScreen } from './food/ui/Recipes';
 import { useTheme } from './ui/theme';
 import { Icons } from './ui/icons';
+import { FamilyScreen } from './family/FamilyScreen';
+import { ShareHost } from './family/Share';
 
 export type Tab = 'idag' | 'mat' | 'plan' | 'stat' | 'kropp' | 'mer';
-export type Screen = { name: 'gym'; id: string } | { name: 'week'; index: number } | { name: 'recipes' } | { name: 'recipe'; id?: string } | { name: 'review'; index: number };
+export type Screen = { name: 'gym'; id: string } | { name: 'week'; index: number } | { name: 'recipes' } | { name: 'recipe'; id?: string } | { name: 'review'; index: number } | { name: 'family' };
 
 interface Nav {
   push: (s: Screen) => void;
@@ -43,7 +45,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 export default function App() {
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>('idag');
-  const [stack, setStack] = useState<Screen[]>([]);
+  const [stack, setStack] = useState<Screen[]>(() => (new URLSearchParams(location.search).get('flik') === 'familj' ? [{ name: 'family' }] : []));
   const settings = useSettings();
   const theme = useTheme(settings?.theme);
 
@@ -59,6 +61,13 @@ export default function App() {
       document.removeEventListener('visibilitychange', vis);
       window.removeEventListener('online', vis);
     };
+  }, []);
+
+  // Tryck på en notis från familjen.
+  useEffect(() => {
+    const msg = (e: MessageEvent) => e.data?.open === 'familj' && setStack([{ name: 'family' }]);
+    navigator.serviceWorker?.addEventListener('message', msg);
+    return () => navigator.serviceWorker?.removeEventListener('message', msg);
   }, []);
 
   useEffect(() => {
@@ -87,6 +96,8 @@ export default function App() {
             <WeekScreen index={top.index} />
           ) : top.name === 'review' ? (
             <ReviewScreen key={top.index} index={top.index} />
+          ) : top.name === 'family' ? (
+            <FamilyScreen onBack={nav.pop} />
           ) : top.name === 'recipes' ? (
             <RecipesScreen />
           ) : (
@@ -116,6 +127,7 @@ export default function App() {
             </nav>
           </div>
         )}
+        <ShareHost />
         <ConfirmHost />
         <ToastHost />
       </NavCtx.Provider>

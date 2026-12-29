@@ -4,6 +4,8 @@ import { plannedDurationSec, zoneHr, zoneName, zoneText, hmPrediction, paceOf } 
 import type { AppSettings } from '../plan/settings';
 import { formatDuration, formatPace, num, parseDuration, parseNum } from '../lib/format';
 import { deleteRun, saveRun } from '../db/store';
+import { runItem } from '../family/app';
+import { offerShare } from '../family/Share';
 import { ask } from './confirm';
 import { Button, Field, Segmented, Sheet, inputCls } from './ui';
 import type { RunRec } from '../db/db';
@@ -107,7 +109,10 @@ function RunForm({ planned, settings, existing, onDone }: { planned?: PlannedSes
       const t = test as '5k' | '10k';
       const ts = (testTime ? parseDuration(testTime) : null) ?? sec;
       setResult(`Ny tröskelfart T = ${formatPace(res.newThreshold)}/km. Halvmaraprognos ${formatDuration(hmPrediction(t, ts))}. Fartzonerna är uppdaterade.`);
-    } else onDone();
+    } else {
+      onDone();
+      if (!existing) void offerShare(runItem(res.rec));
+    }
   }
 
   if (result)

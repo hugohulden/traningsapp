@@ -19,6 +19,7 @@ import { getExercise } from '../engine/gymPlan';
 import type { GymTemplateId, MuscleGroup } from '../plan/types';
 import { exportBackupFile } from './Settings';
 import { syncIntervals } from '../sync/sync';
+import { FamilyCard } from '../family/FamilyCard';
 
 export function TodayScreen() {
   const settings = useAppSettings();
@@ -86,6 +87,8 @@ export function TodayScreen() {
             )}
           </Card>
         ) : null}
+
+        <FamilyCard onOpen={() => nav.push({ name: 'family' })} />
 
         <QuickBody day={day} />
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useAppSettings } from '../App';
+import { useAppSettings, useNav } from '../App';
 import { db } from '../db/db';
 import { exportAll, importAll, mergeHistory, HISTORY_FORMAT } from '../db/backup';
 import { saveSettings, setThresholdManually, useCustomExercises } from '../db/store';
@@ -80,6 +80,7 @@ function NumInput({ label, value, onSave, hint }: { label: string; value: number
 }
 
 export function SettingsScreen() {
+  const nav = useNav();
   const s = useAppSettings();
   const custom = useCustomExercises();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -94,6 +95,13 @@ export function SettingsScreen() {
     <div>
       <Header title="Mer" sub="Inställningar, backup och installation" />
       <div className="p-4 space-y-4">
+        <Card onClick={() => nav.push({ name: 'family' })} className="flex items-center justify-between">
+          <div>
+            <div className="font-semibold">Familj</div>
+            <div className="text-sm text-mute">Varandras pass, bilder och hejarop</div>
+          </div>
+          <span className="text-2xl text-mute">›</span>
+        </Card>
         <Card>
           <div className="font-semibold mb-3">Utseende</div>
           <Segmented

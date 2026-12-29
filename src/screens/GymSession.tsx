@@ -16,6 +16,8 @@ import {
   type SummaryLine,
 } from '../db/store';
 import { allExercises, getExercise, stepKg } from '../engine/gymPlan';
+import { gymItem } from '../family/app';
+import { offerShare } from '../family/Share';
 import { epley, type HistoryEntry } from '../engine/progression';
 import { num, parseNum, formatDuration } from '../lib/format';
 import { formatShort } from '../lib/dates';
@@ -68,6 +70,7 @@ export function GymSessionScreen({ id }: { id: string }) {
     const done = await finishGymSession(rec!);
     setRec(done);
     setSummary(await sessionSummary(done));
+    if (gymItem(done).stats.sets) void offerShare(gymItem(done));
   }
 
   function onSetDone(exIdx: number, setIdx: number, warm: boolean) {

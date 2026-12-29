@@ -3,6 +3,8 @@ import { db, uid, type SwimRec } from '../db/db';
 import { weekIndexForDate } from '../engine/planGenerator';
 import { today } from '../lib/dates';
 import { formatDuration, num, parseDuration, parseNum } from '../lib/format';
+import { swimItem } from '../family/app';
+import { offerShare } from '../family/Share';
 import { ask } from './confirm';
 import { Button, Field, Segmented, Sheet, inputCls } from './ui';
 
@@ -58,6 +60,7 @@ function SwimForm({ existing, onDone }: { existing?: SwimRec; onDone: () => void
     };
     await db.swims.put(rec);
     onDone();
+    if (!existing) void offerShare(swimItem(rec));
   }
 
   return (

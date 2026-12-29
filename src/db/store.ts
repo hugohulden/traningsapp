@@ -258,7 +258,7 @@ export function exerciseName(id: string): string {
 // Löpning
 // ---------------------------------------------------------------------------
 
-export async function saveRun(run: Omit<RunRec, 'id' | 'createdAt' | 'weekIndex'> & { id?: string }): Promise<{ newThreshold?: number }> {
+export async function saveRun(run: Omit<RunRec, 'id' | 'createdAt' | 'weekIndex'> & { id?: string }): Promise<{ rec: RunRec; newThreshold?: number }> {
   const rec: RunRec = { ...run, id: run.id ?? uid(), createdAt: Date.now(), weekIndex: weekIndexForDate(run.date) };
   await db.runs.put(rec);
   const testSec = rec.testTimeSec ?? (rec.needsTestTime ? 0 : rec.durationSec);
@@ -267,9 +267,9 @@ export async function saveRun(run: Omit<RunRec, 'id' | 'createdAt' | 'weekIndex'
     await db.thresholds.where('date').equals(rec.date).filter((t) => t.source === rec.test).delete();
     await db.thresholds.add({ date: rec.date, thresholdSec: T, source: rec.test, testTimeSec: testSec });
     await saveSettings({ thresholdSec: T });
-    return { newThreshold: T };
+    return { rec, newThreshold: T };
   }
-  return {};
+  return { rec };
 }
 
 /** Tar bort ett löppass. Var det ett testlopp tas även tröskelvärdet bort och T går tillbaka till förra värdet. */
